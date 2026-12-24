@@ -1,0 +1,42 @@
+name: Build iOS IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build Unsigned IPA
+        working-directory: ios
+        run: |
+          PROJ=$(ls -d *.xcodeproj | head -n 1)
+          SCHEME=$(xcodebuild -project "$PROJ" -list -json | python3 -c "import sys, json; print(json.load(sys.stdin)['project']['schemes'][0])")
+          echo "Building $PROJ ($SCHEME)"
+          xcodebuild -project "$PROJ" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/*.app Payload/
+          zip -r YTMusic-unsigned.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: YTMusic-IPA
+          path: ios/YTMusic-unsigned.ipa

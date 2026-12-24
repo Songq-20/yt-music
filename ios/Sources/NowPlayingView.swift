@@ -244,6 +244,7 @@ struct LyricsView: View {
     let tint: PlayerTint
     var large = false
     var expand: (() -> Void)? = nil
+    @State private var showShare = false
 
     var body: some View {
         Group {
@@ -274,6 +275,30 @@ struct LyricsView: View {
             }
         }
         .task(id: player.current.id) { await player.loadLyrics() }
+        .sheet(isPresented: $showShare) {
+            if case .ready(let l) = player.lyricsState {
+                LyricShareView(
+                    track: player.current,
+                    tintColor: tint.color,
+                    lyrics: extractLines(from: l)
+                )
+            }
+        }
+    }
+
+    private func extractLines(from l: Lyrics) -> [String] {
+        if let lines = l.lines, !lines.isEmpty {
+            return lines
+                .map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+        }
+        if let text = l.lyrics {
+            return text
+                .components(separatedBy: .newlines)
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+        }
+        return []
     }
 
     /// Lyrics that run early or late can be moved half a second at a time; the middle button puts them back.
@@ -290,6 +315,10 @@ struct LyricsView: View {
                     .accessibilityLabel("Show lyrics half a second earlier")
             }
             Spacer()
+            Button { tap(); showShare = true } label: {
+                Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Share lyrics")
             if let expand {
                 Button { tap(); expand() } label: {
                     Image(systemName: "arrow.up.left.and.arrow.down.right").frame(width: 44, height: 44).contentShape(Rectangle())
